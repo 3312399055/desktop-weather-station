@@ -1,0 +1,7 @@
+第一版：
+气 象 站：UART1  接收RE-D40    发送DE-D41
+LORA通信：UART2  复位REST-D26  状态指示DRI-D25  
+
+第二版
+气 象 站：URAT1   RE-DE-D38
+LORA通信：UART2   复位REST-D26  状态指示DRI-D25

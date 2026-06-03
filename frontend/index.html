@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>桌面气象站监控系统</title>
+<style>
+  :root { --bg: #0f1923; --card: #1a2736; --accent: #00d4ff; --green: #00e676; --yellow: #ffab00; --red: #ff1744; --text: #b0bec5; --bright: #eceff1; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI','Microsoft YaHei',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  .header { background:linear-gradient(135deg,#0a1628,#1a2736); padding:10px 24px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #1e3a4a; flex-wrap:wrap; gap:8px; }
+  .header h1 { color:var(--accent); font-size:1.2rem; }
+  .status { display:flex; gap:12px; font-size:0.75rem; align-items:center; flex-wrap:wrap; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; }
+  .dot.on { background:var(--green); }
+  .dot.off { background:var(--red); }
+  .dot.wait { background:var(--yellow); animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:0.3; } }
+  .tabs { display:flex; background:#0a1628; border-bottom:1px solid #1e3a4a; padding:0 24px; }
+  .tabs button { background:none; border:none; color:#607d8b; padding:10px 18px; cursor:pointer; font-size:0.85rem; border-bottom:2px solid transparent; transition:all 0.2s; }
+  .tabs button:hover { color:var(--bright); }
+  .tabs button.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .content { padding:16px 24px; max-width:1600px; margin:0 auto; }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; }
+  .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .grid-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  .grid-2-1 { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
+  .card { background:var(--card); border-radius:8px; padding:14px; border:1px solid #1e3a4a; }
+  .card h3 { color:var(--bright); font-size:0.8rem; margin-bottom:8px; letter-spacing:1px; }
+  .val-card { text-align:center; padding:10px; }
+  .val-card .val { font-size:1.8rem; font-weight:bold; color:var(--accent); }
+  .val-card .unit { font-size:0.75rem; color:#607d8b; margin-top:2px; }
+  .chart-box { width:100%; height:260px; background:rgba(0,0,0,0.12); border-radius:4px; display:flex; align-items:center; justify-content:center; color:#607d8b; font-size:0.8rem; }
+  .chart-box-lg { width:100%; height:360px; background:rgba(0,0,0,0.12); border-radius:4px; display:flex; align-items:center; justify-content:center; color:#607d8b; font-size:0.8rem; }
+  .comfort-main { text-align:center; padding:20px; border-radius:8px; border:2px solid; }
+  .comfort-main.good { border-color:var(--green); background:rgba(0,230,118,0.08); }
+  .comfort-main.ok { border-color:var(--yellow); background:rgba(255,171,0,0.08); }
+  .comfort-main.bad { border-color:var(--red); background:rgba(255,23,68,0.08); }
+  .comfort-main .big { font-size:3.5rem; font-weight:bold; }
+  .comfort-main .lbl { font-size:1rem; margin:6px 0; }
+  .comfort-main .tip { font-size:0.8rem; color:var(--text); max-width:300px; margin:0 auto; }
+  .idx-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .idx-item { text-align:center; padding:12px; border-radius:6px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05); }
+  .idx-item .n { font-size:0.7rem; color:#607d8b; }
+  .idx-item .v { font-size:1.3rem; font-weight:bold; margin:4px 0; }
+  .idx-item .l { font-size:0.7rem; }
+  select { background:#0a1628; color:var(--bright); border:1px solid #1e3a4a; padding:5px 10px; border-radius:4px; font-size:0.8rem; }
+  .btn { background:var(--accent); color:#000; border:none; padding:7px 16px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:0.8rem; }
+  .btn:hover { opacity:0.85; }
+  .mode-bar { background:#0a1628; padding:8px 24px; border-bottom:1px solid #1e3a4a; display:flex; gap:16px; align-items:center; font-size:0.78rem; flex-wrap:wrap; }
+  .mode-tag { padding:3px 10px; border-radius:10px; font-size:0.7rem; font-weight:bold; }
+  .mode-tag.sim { background:rgba(255,171,0,0.2); color:#ffab00; }
+  .mode-tag.real { background:rgba(0,230,118,0.2); color:#00e676; }
+  .switch-btn { padding:5px 14px; border-radius:10px; border:1px solid #1e3a4a; cursor:pointer; font-size:0.72rem; font-weight:bold; background:#1a2736; color:var(--text); transition:all 0.2s; }
+  .switch-btn:hover { border-color:var(--accent); color:var(--bright); }
+  .switch-btn.active { border-color:var(--accent); background:rgba(0,212,255,0.12); color:var(--accent); }
+  @media (max-width:900px) { .grid-3,.grid-4,.grid-2,.grid-2-1 { grid-template-columns:1fr; } .idx-grid { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>桌面气象站 · 智能监测系统</h1>
+  <div class="status">
+    <span><span class="dot wait" id="s-dot"></span> <span id="s-msg">正在连接...</span></span>
+    <span>更新: <span id="s-time">--:--:--</span></span>
+    <span>数据: <span id="s-count">0</span>条</span>
+  </div>
+</div>
+
+<div class="mode-bar">
+  数据源:
+  <button class="switch-btn active" id="btn-sim" onclick="switchMode('sim')">模拟数据</button>
+  <button class="switch-btn" id="btn-serial" onclick="switchMode('serial')">串口采集</button>
+  <span id="mode-port" style="color:#607d8b;margin-left:8px;"></span>
+  <span id="mode-result" style="font-size:0.7rem;margin-left:8px;"></span>
+  <span id="echarts-status" style="margin-left:auto;font-size:0.7rem;color:#607d8b;">图表加载中...</span>
+</div>
+
+<div class="tabs">
+  <button class="active" id="tb-monitor">实时监控</button>
+  <button id="tb-comfort">环境评估</button>
+  <button id="tb-history">历史数据</button>
+  <button id="tb-stats">统计分析</button>
+</div>
+
+<div class="content">
+
+  <div class="tab-panel active" id="tp-monitor">
+    <div class="grid-4" style="margin-bottom:12px">
+      <div class="card val-card"><div class="val" id="v-temp">--</div><div class="unit">温度 ℃</div></div>
+      <div class="card val-card"><div class="val" id="v-humi">--</div><div class="unit">湿度 %RH</div></div>
+      <div class="card val-card"><div class="val" id="v-press">--</div><div class="unit">大气压 kPa</div></div>
+      <div class="card val-card"><div class="val" id="v-noise">--</div><div class="unit">噪声 dB</div></div>
+    </div>
+    <div class="grid-3" style="margin-bottom:12px">
+      <div class="card"><h3>风速表盘</h3><div class="chart-box" id="c-gauge">加载中...</div></div>
+      <div class="card"><h3>风向罗盘</h3><div class="chart-box" id="c-compass">加载中...</div></div>
+      <div class="card"><h3>空气质量 PM2.5 / PM10</h3><div class="chart-box" id="c-pm">加载中...</div></div>
+    </div>
+    <div class="grid-3" style="margin-bottom:12px">
+      <div class="card val-card"><div class="val" id="v-wind">--</div><div class="unit">风速 m/s (等级 <span id="v-force">--</span>)</div></div>
+      <div class="card val-card"><div class="val" id="v-lux">--</div><div class="unit">光照 Lux</div></div>
+      <div class="card val-card"><div class="val" id="v-rain">--</div><div class="unit">雨量 mm | 辐射 W/m²</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><h3>温度 / 湿度 实时曲线</h3><div class="chart-box" id="c-th">加载中...</div></div>
+      <div class="card"><h3>大气压 实时曲线</h3><div class="chart-box" id="c-pressline">加载中...</div></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tp-comfort">
+    <div class="grid-2-1" style="margin-bottom:12px">
+      <div class="card"><h3>综合舒适度评估</h3>
+        <div class="comfort-main good" id="cm-main">
+          <div class="big" id="cm-score">--</div><div class="lbl" id="cm-level">等待数据...</div>
+          <div class="tip" id="cm-advice"></div>
+        </div>
+      </div>
+      <div class="card"><h3>五维舒适度雷达图</h3><div class="chart-box" id="c-radar">加载中...</div></div>
+    </div>
+    <div class="idx-grid">
+      <div class="idx-item"><div class="n">温湿指数 THI</div><div class="v" id="i-thi">--</div><div class="l" id="l-thi"></div></div>
+      <div class="idx-item"><div class="n">风冷指数 WCI</div><div class="v" id="i-wci">--</div><div class="l" id="l-wci"></div></div>
+      <div class="idx-item"><div class="n">酷热指数 HI</div><div class="v" id="i-hi">--</div><div class="l" id="l-hi"></div></div>
+      <div class="idx-item"><div class="n">不适指数 DI</div><div class="v" id="i-di">--</div><div class="l" id="l-di"></div></div>
+      <div class="idx-item"><div class="n">空气健康 AHI</div><div class="v" id="i-ahi">--</div><div class="l" id="l-ahi"></div></div>
+      <div class="idx-item"><div class="n">噪声等级</div><div class="v" id="i-noise">--</div><div class="l" id="l-noise"></div></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tp-history">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+      <label>时间: <select id="h-hours"><option value="1">1小时</option><option value="6">6小时</option><option value="12">12小时</option><option value="24" selected>24小时</option><option value="48">48小时</option></select></label>
+      <label>间隔: <select id="h-intv"><option value="1">1分钟</option><option value="5" selected>5分钟</option><option value="10">10分钟</option><option value="30">30分钟</option></select></label>
+      <button class="btn" id="btn-query">查询</button>
+      <button class="btn" id="btn-export">导出CSV</button>
+      <span id="h-count" style="color:#607d8b;font-size:0.8rem;"></span>
+    </div>
+    <div class="card" style="margin-bottom:12px"><h3>温度 / 湿度 / 大气压</h3><div class="chart-box-lg" id="c-hist1">点击查询加载数据</div></div>
+    <div class="card" style="margin-bottom:12px"><h3>风速 / 风向 / 噪声</h3><div class="chart-box-lg" id="c-hist2">点击查询加载数据</div></div>
+    <div class="card"><h3>PM2.5 / PM10 / 光照</h3><div class="chart-box-lg" id="c-hist3">点击查询加载数据</div></div>
+  </div>
+
+  <div class="tab-panel" id="tp-stats">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;">
+      <label>周期: <select id="s-period"><option value="day" selected>今日</option><option value="week">本周</option></select></label>
+      <button class="btn" id="btn-stats">刷新</button>
+    </div>
+    <div class="grid-4" style="margin-bottom:12px" id="stats-cards">
+      <div class="card val-card"><div class="val">--</div><div class="unit">点击刷新加载统计</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><h3>温度变化</h3><div class="chart-box-lg" id="c-sbar">点击刷新加载数据</div></div>
+      <div class="card"><h3>数据分布</h3><div class="chart-box-lg" id="c-spie">点击刷新加载数据</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="/static/echarts.min.js"></script>
+
+<script>
+var $ = function(id){ return document.getElementById(id); };
+var buffer = { temp:[], humi:[], press:[], wind:[], time:[] };
+var sampleCount = 0;
+var charts = {};
+
+// Tab-图表映射
+var tabCharts = {
+  monitor: ["c-gauge","c-compass","c-pm","c-th","c-pressline"],
+  comfort: ["c-radar"],
+  history: ["c-hist1","c-hist2","c-hist3"],
+  stats: ["c-sbar","c-spie"]
+};
+var tabInited = {};
+var currentTab = "monitor";
+
+function initTabCharts(name) {
+  if (tabInited[name]) return;
+  if (typeof echarts === "undefined") return;
+  tabInited[name] = true;
+  (tabCharts[name]||[]).forEach(function(id){
+    if (charts[id]) return;
+    var el = document.getElementById(id);
+    if (!el || el.offsetWidth === 0) return; // 跳过不可见元素
+    try {
+      charts[id] = echarts.init(el, "dark");
+    } catch(e) { el.innerHTML = "图表初始化失败: "+e.message; }
+  });
+  $("echarts-status").textContent = "图表引擎已就绪 ("+Object.keys(charts).length+"个)";
+}
+
+function switchTab(name) {
+  currentTab = name;
+  ["monitor","comfort","history","stats"].forEach(function(t){
+    var btn = $("tb-"+t), p = $("tp-"+t);
+    if (t === name) { btn.classList.add("active"); p.classList.add("active"); }
+    else { btn.classList.remove("active"); p.classList.remove("active"); }
+  });
+  // 等DOM显示后再初始化（需要元素有尺寸）
+  setTimeout(function(){
+    initTabCharts(name);
+    refreshCharts();
+  }, 100);
+}
+$("tb-monitor").onclick = function(){ switchTab("monitor"); };
+$("tb-comfort").onclick = function(){ switchTab("comfort"); };
+$("tb-history").onclick = function(){ switchTab("history"); };
+$("tb-stats").onclick = function(){ switchTab("stats"); };
+
+// 轮询等ECharts加载完成后初始化当前Tab图表
+setInterval(function(){
+  if (typeof echarts === "undefined") return;
+  initTabCharts(currentTab);
+}, 2000);
+
+function getChart(id) { return charts[id] || null; }
+function refreshCharts() { for (var k in charts) { try { charts[k].resize(); } catch(e){} } }
+window.addEventListener("resize", refreshCharts);
+
+// 风速表盘
+function drawGauge(speed) {
+  var c = getChart("c-gauge"); if (!c) return;
+  c.setOption({ series: [{ type: "gauge", min:0, max:30, startAngle:210, endAngle:-30, radius:"85%", center:["50%","55%"],
+    axisLine:{ lineStyle:{ width:14, color:[[0.2,"#00e676"],[0.4,"#76ff03"],[0.6,"#ffab00"],[0.8,"#ff6d00"],[1,"#ff1744"]] } },
+    pointer:{ length:"70%", width:6, itemStyle:{ color:"#00d4ff" } },
+    detail:{ valueAnimation:true, fontSize:22, color:"#eceff1", offsetCenter:[0,"70%"], formatter:"{value} m/s" },
+    data:[{ value:Number(speed)||0 }] }] });
+}
+
+// 风向罗盘
+function drawCompass(dir) {
+  var c = getChart("c-compass"); if (!c) return;
+  var L = ["北","东北","东","东南","南","西南","西","西北"];
+  c.setOption({ series: [{ type:"gauge", min:0, max:360, startAngle:90, endAngle:-270, radius:"80%", clockwise:false,
+    axisLine:{ lineStyle:{ width:10, color:[[1,"#1e3a4a"]] } },
+    axisLabel:{ distance:12, fontSize:10, color:"#888", formatter:function(v){ return L[Math.round(v/45)%8]; } },
+    splitLine:{ show:false }, axisTick:{ show:false },
+    pointer:{ length:"60%", width:4, itemStyle:{ color:"#00d4ff" } },
+    detail:{ fontSize:16, color:"#eceff1", offsetCenter:[0,"60%"], formatter:"{value}°" },
+    data:[{ value:Number(dir)||0 }] }] });
+}
+
+// PM柱状图
+function drawPMBar(pm25, pm10) {
+  var c = getChart("c-pm"); if (!c) return;
+  var c25 = pm25>115?"#ff1744":pm25>75?"#ffab00":"#00e676";
+  var c10 = pm10>250?"#ff1744":pm10>150?"#ffab00":"#00e676";
+  c.setOption({ tooltip:{ trigger:"axis" }, grid:{ top:20, right:30, bottom:30, left:55 },
+    xAxis:{ type:"category", data:["PM2.5","PM10"] }, yAxis:{ type:"value", name:"μg/m³" },
+    series:[{ type:"bar", data:[pm25||0, pm10||0],
+      itemStyle:{ color:function(p){ return p.dataIndex===0?c25:c10; }, borderRadius:[4,4,0,0] },
+      label:{ show:true, position:"top", fontSize:11 } }] });
+}
+
+// 实时曲线
+function drawLine(id, data, color) {
+  var c = getChart(id); if (!c) return;
+  c.setOption({ tooltip:{ trigger:"axis" }, grid:{ top:10, right:20, bottom:20, left:55 },
+    xAxis:{ type:"category", data:buffer.time, axisLabel:{ show:false } },
+    yAxis:{ type:"value" },
+    series:[{ type:"line", data:data, smooth:true, symbol:"none", lineStyle:{ color:color, width:1.5 },
+      areaStyle:{ color: new echarts.graphic.LinearGradient(0,0,0,1,
+        [{offset:0,color:color},{offset:1,color:"transparent"}]) } }] });
+}
+
+// 雷达图
+function drawRadar(ts, hs, ws, as, ns) {
+  var c = getChart("c-radar"); if (!c) return;
+  c.setOption({ radar:{ center:["50%","55%"], radius:"70%",
+    indicator:[{ name:"温度",max:100 },{ name:"湿度",max:100 },{ name:"风速",max:100 },{ name:"空气",max:100 },{ name:"噪声",max:100 }] },
+    series:[{ type:"radar", data:[{ value:[ts||0,hs||0,ws||0,as||0,ns||0],
+      areaStyle:{ color:"rgba(0,212,255,0.25)" }, lineStyle:{ color:"#00d4ff" }, itemStyle:{ color:"#00d4ff" } }],
+      symbol:"circle", symbolSize:5 }] });
+}
+
+// 历史折线
+function drawHist(id, datasets) {
+  var c = getChart(id); if (!c) return;
+  c.setOption({ tooltip:{ trigger:"axis" },
+    legend:{ data:datasets.map(function(d){return d.name;}), bottom:0, textStyle:{ fontSize:10, color:"#888" } },
+    xAxis:{ type:"category", data:datasets[0]?datasets[0].x:[] }, yAxis:{ type:"value" },
+    grid:{ top:10, right:20, bottom:50, left:55 },
+    dataZoom: (datasets[0]&&datasets[0].x&&datasets[0].x.length>20)?[{ type:"inside" },{ type:"slider", height:16, bottom:34 }]:[],
+    series: datasets.map(function(d){ return { name:d.name, type:"line", data:d.y, smooth:true, symbol:"none", lineStyle:{ width:1.5 } }; }) });
+}
+
+// ==== 每次收到WebSocket数据调用 ====
+function updateUI(payload) {
+  var r = payload.reading, c = payload.comfort;
+  if (!r) return;
+  sampleCount++;
+  initTabCharts(currentTab);
+
+  var t = r.temp;
+  $("v-temp").textContent = t!=null?t.toFixed(1):"--";
+  $("v-temp").style.color = t>35?"#ff1744":t<5?"#00d4ff":"#00e676";
+  $("v-humi").textContent = r.humi!=null?r.humi.toFixed(1):"--";
+  $("v-press").textContent = r.press!=null?r.press.toFixed(1):"--";
+  $("v-noise").textContent = r.noise!=null?r.noise.toFixed(1):"--";
+  $("v-wind").textContent = r.wind_speed!=null?r.wind_speed.toFixed(2):"--";
+  $("v-force").textContent = r.wind_force!=null?r.wind_force:"--";
+  $("v-lux").textContent = r.lux!=null?r.lux:"--";
+  $("v-rain").innerHTML = (r.rainfall!=null?r.rainfall.toFixed(1):"--")+" mm | "+(r.solar_radiation!=null?r.solar_radiation:"--")+" W/m²";
+  $("s-time").textContent = r.timestamp?r.timestamp.substring(11,19):"--";
+  $("s-count").textContent = sampleCount;
+
+  drawGauge(r.wind_speed);
+  drawCompass(r.wind_dir);
+  drawPMBar(r.pm25, r.pm10);
+
+  var tl = r.timestamp?r.timestamp.substring(11,19):"";
+  buffer.time.push(tl); buffer.temp.push(r.temp); buffer.humi.push(r.humi); buffer.press.push(r.press); buffer.wind.push(r.wind_speed);
+  if (buffer.time.length > 60) { buffer.time.shift(); buffer.temp.shift(); buffer.humi.shift(); buffer.press.shift(); buffer.wind.shift(); }
+  drawLine("c-th", buffer.temp, "#ff6d00");
+  drawLine("c-pressline", buffer.press, "#00d4ff");
+
+  if (c) {
+    var score = c.overall_score||0;
+    $("cm-score").textContent = score;
+    $("cm-score").style.color = score>=70?"#00e676":score>=50?"#ffab00":"#ff1744";
+    $("cm-level").textContent = c.overall_level||"--";
+    $("cm-advice").textContent = c.advice||"";
+    $("cm-main").className = "comfort-main "+(score>=70?"good":score>=50?"ok":"bad");
+
+    $("i-thi").textContent = c.thi!=null?c.thi:"--"; $("l-thi").textContent = c.thi_level||"";
+    $("i-wci").textContent = c.wci!=null?c.wci:"--"; $("l-wci").textContent = c.wci_level||"";
+    $("i-hi").textContent = c.hi!=null?c.hi:"--"; $("l-hi").textContent = c.hi_level||"";
+    $("i-di").textContent = c.di!=null?c.di:"--"; $("l-di").textContent = c.di_level||"";
+    $("i-ahi").textContent = c.ahi!=null?c.ahi:"--"; $("l-ahi").textContent = c.ahi_level||"";
+    $("i-noise").textContent = r.noise!=null?r.noise.toFixed(1)+" dB":"--";
+    $("l-noise").textContent = r.noise>65?"吵闹":r.noise>50?"一般":"安静";
+
+    drawRadar(score>=70?85:score>=50?55:25, r.humi>=40&&r.humi<=60?90:r.humi>=30&&r.humi<=70?70:40,
+      r.wind_speed<5?85:r.wind_speed<8?60:30, c.ahi!=null?Math.max(0,100-c.ahi):60, r.noise<55?80:r.noise<70?50:20);
+  }
+}
+
+// ==== WebSocket 立即连接 ====
+(function connectWS() {
+  var ws = new WebSocket("ws://"+location.host+"/ws");
+  ws.onopen = function() {
+    $("s-dot").className = "dot on"; $("s-msg").textContent = "已连接";
+  };
+  ws.onmessage = function(e) {
+    try { updateUI(JSON.parse(e.data)); } catch(err) {}
+  };
+  ws.onclose = function() {
+    $("s-dot").className = "dot wait"; $("s-msg").textContent = "重连中...";
+    setTimeout(connectWS, 3000);
+  };
+  ws.onerror = function() { ws.close(); };
+})();
+
+// ==== 历史查询 ====
+$("btn-query").onclick = function() {
+  fetch("/api/history?hours="+$("h-hours").value+"&interval="+$("h-intv").value)
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      $("h-count").textContent = "共 "+j.count+" 条记录";
+      var data = j.data||[]; if (!data.length) return;
+      var T = data.map(function(d){ return d.timestamp?d.timestamp.substring(11,19):""; });
+      drawHist("c-hist1",[{name:"温度℃",x:T,y:data.map(function(d){return d.temperature;})},{name:"湿度%",x:T,y:data.map(function(d){return d.humidity;})},{name:"气压kPa",x:T,y:data.map(function(d){return d.pressure;})}]);
+      drawHist("c-hist2",[{name:"风速m/s",x:T,y:data.map(function(d){return d.wind_speed;})},{name:"风向°",x:T,y:data.map(function(d){return d.wind_dir;})},{name:"噪声dB",x:T,y:data.map(function(d){return d.noise;})}]);
+      drawHist("c-hist3",[{name:"PM2.5",x:T,y:data.map(function(d){return d.pm25;})},{name:"PM10",x:T,y:data.map(function(d){return d.pm10;})},{name:"光照Lux",x:T,y:data.map(function(d){return d.lux;})}]);
+    });
+};
+
+// ==== CSV导出 ====
+$("btn-export").onclick = function() {
+  fetch("/api/history?hours="+$("h-hours").value+"&interval="+$("h-intv").value)
+    .then(function(r){ return r.json(); }).then(function(j){
+      var data = j.data||[]; if (!data.length) return;
+      var K = ["timestamp","temperature","humidity","pressure","wind_speed","wind_dir","wind_force","noise","pm25","pm10","lux","rainfall","solar_radiation"];
+      var csv = "﻿"+K.join(",")+"\n";
+      data.forEach(function(d){ csv+=K.map(function(k){return d[k]!=null?d[k]:"";}).join(",")+"\n"; });
+      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+      a.download="weather_"+new Date().toISOString().substring(0,10)+".csv"; a.click();
+    });
+};
+
+// ==== 统计查询 ====
+$("btn-stats").onclick = function() {
+  fetch("/api/stats?period="+$("s-period").value).then(function(r){return r.json();}).then(function(s){
+    $("stats-cards").innerHTML =
+      "<div class=\"card val-card\"><div class=\"val\">"+(s.avg_temp||"--")+"℃</div><div class=\"unit\">平均温度 (最高"+(s.max_temp||"--")+"℃ / 最低"+(s.min_temp||"--")+"℃)</div></div>"+
+      "<div class=\"card val-card\"><div class=\"val\">"+(s.avg_humidity||"--")+"%</div><div class=\"unit\">平均湿度</div></div>"+
+      "<div class=\"card val-card\"><div class=\"val\">"+(s.avg_wind_speed||"--")+" m/s</div><div class=\"unit\">平均风速 (最大"+(s.max_wind_speed||"--")+" m/s)</div></div>"+
+      "<div class=\"card val-card\"><div class=\"val\">"+(s.total_rainfall||"--")+" mm</div><div class=\"unit\">累计雨量 | 采样"+(s.sample_count||0)+"次</div></div>";
+    drawHist("c-sbar",[{name:"温度变化",x:["平均","最高","最低"],y:[s.avg_temp||0,s.max_temp||0,s.min_temp||0]}]);
+  });
+};
+
+// ==== 手动切换模式 ====
+function switchMode(mode) {
+  var simBtn = $("btn-sim"), serBtn = $("btn-serial"), result = $("mode-result");
+  simBtn.className = "switch-btn"; serBtn.className = "switch-btn";
+  result.textContent = "切换中...";
+  result.style.color = "#ffab00";
+
+  fetch("/api/mode", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({mode: mode})
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j.success) {
+      if (j.mode === "simulation") { simBtn.classList.add("active"); result.textContent = "已切换至模拟"; result.style.color = "#ffab00"; }
+      else { serBtn.classList.add("active"); result.textContent = "已切换至串口"; result.style.color = "#00e676"; }
+      $("mode-port").textContent = j.serial_port && j.serial_port !== "N/A" ? "端口: "+j.serial_port : "";
+    } else {
+      result.textContent = "串口连接失败，保持当前模式";
+      result.style.color = "#ff1744";
+      simBtn.classList.add("active"); // 回退显示
+    }
+  }).catch(function(){
+    result.textContent = "请求失败";
+    result.style.color = "#ff1744";
+  });
+}
+
+// ==== 定时更新状态 ====
+setInterval(function(){
+  fetch("/api/health").then(function(r){return r.json();}).then(function(h){
+    var simBtn = $("btn-sim"), serBtn = $("btn-serial");
+    simBtn.className = "switch-btn"; serBtn.className = "switch-btn";
+    if (h.mode === "simulation") { simBtn.classList.add("active"); }
+    else { serBtn.classList.add("active"); }
+    $("mode-port").textContent = h.serial_port && h.serial_port !== "N/A" ? "端口: "+h.serial_port : "";
+    $("s-dot").className = h.latest_data ? "dot on" : "dot wait";
+  }).catch(function(){});
+}, 5000);
+
+// ==== 15秒后自动加载历史和统计 ====
+setTimeout(function(){
+  if (sampleCount > 0) {
+    try { $("btn-query").click(); } catch(e) {}
+    try { $("btn-stats").click(); } catch(e) {}
+  }
+}, 15000);
+</script>
+</body>
+</html>
